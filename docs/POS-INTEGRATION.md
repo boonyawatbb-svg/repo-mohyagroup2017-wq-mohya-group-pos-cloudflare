@@ -30,7 +30,24 @@ https://mohya-telepharmacy.pages.dev/?branch=<รหัสสาขา>&branch_n
 คำสั่งซื้อจะบันทึก `branch` และ `channel: 'pos-telepharmacy'` แล้วลบพารามิเตอร์ออกจาก URL หลังอ่าน
 **ห้ามส่งข้อมูลส่วนบุคคล** (ชื่อพนักงาน/ลูกค้า เลขบัตร) ทาง URL
 
-## 3. แก้ปุ่มใน POS
+## 3. เชื่อมปุ่มใน POS แบบไม่แก้หน้าตา/ฟีเจอร์เดิม (แนะนำ)
+
+ใช้ไฟล์ add-on `pos-addon/mohya-telepharmacy-link.js` — **ไม่แตะโค้ด React ของ POS**
+มันรับคลิกเฉพาะปุ่ม `data-name="Mohya TelePharmacy"` ปุ่มเดียว อ่านรหัส/ชื่อสาขาจาก session ที่ POS มีอยู่แล้ว
+(`window.__legacyDb.session` หรือ `/api/auth/session`) แล้วเปิดแอป Telepharmacy ในแท็บใหม่ ปุ่มอื่นทำงานเหมือนเดิมทุกอย่าง
+
+1. คัดลอก `mohya-telepharmacy-link.js` ไปไว้ในโฟลเดอร์ `public/` ของโปรเจกต์ POS
+2. เพิ่ม 1 บรรทัดใน `index.html` ของ POS ก่อน `</body>`:
+   ```html
+   <script src="/mohya-telepharmacy-link.js" defer></script>
+   ```
+3. ถ้า URL ของแอปไม่ใช่ `https://mohya-telepharmacy.pages.dev/` ให้เพิ่มก่อนบรรทัดข้างบน:
+   ```html
+   <script>window.MOHYA_TELEPHARMACY_URL = 'https://<url-ที่ได้จริง>/';</script>
+   ```
+4. Build/deploy POS ตามปกติ
+
+## 3b. (ทางเลือก) แก้ใน source ของ POS โดยตรง
 
 ### สิ่งที่พบจาก POS ที่ deploy อยู่ (ตรวจ 4 ธ.ค. 2569)
 
