@@ -32,6 +32,40 @@ https://mohya-telepharmacy.pages.dev/?branch=<รหัสสาขา>&branch_n
 
 ## 3. แก้ปุ่มใน POS
 
+### สิ่งที่พบจาก POS ที่ deploy อยู่ (ตรวจ 4 ธ.ค. 2569)
+
+- POS เป็นแอป React (Vite) บน Cloudflare Workers
+- ปุ่มริบบอนตอนนี้เป็น `cs({ act: a, a: "block", n: "Mohya TelePharmacy", cls: "main" })`
+  โดย action `"block"` คือ placeholder ของฟีเจอร์ที่ยังไม่เปิดใช้ (ปุ่มอื่นที่ยังไม่ทำก็ใช้ `"block"` เหมือนกัน)
+- ฟังก์ชันจัดการ action ใช้รูปแบบ `if (action === "branchreceive") return ...`
+- ข้อมูลผู้ใช้ที่ล็อกอิน (`s`) มี `s.branchId` (เช่น `DKT001`) และ `s.branchName` (เช่น `หมอยาด่านขุนทด`)
+
+### แก้ใน source ของ POS (2 จุด)
+
+**จุดที่ 1 — ปุ่มริบบอน:** เปลี่ยน action จาก `"block"` เป็น `"telepharmacy"`
+
+```jsx
+<RibbonButton act={act} a="telepharmacy" n="Mohya TelePharmacy" cls="main">🌐 Mohya TelePharmacy</RibbonButton>
+```
+
+**จุดที่ 2 — ตัวจัดการ action:** เพิ่มก่อนบรรทัด `if (action === "branchreceive") ...`
+(`session` คือ object ผู้ใช้ที่ล็อกอิน ตัวเดียวกับที่มี `branchId` / `branchName`)
+
+```js
+if (action === "telepharmacy") {
+  const u = new URL("https://mohya-telepharmacy.pages.dev/");
+  u.searchParams.set("branch", session.branchId);
+  if (session.branchName) u.searchParams.set("branch_name", session.branchName);
+  u.searchParams.set("source", "pos");
+  window.open(u.toString(), "mohya-telepharmacy", "noopener");
+  return;
+}
+```
+
+ชื่อ `RibbonButton`, `act`, `action`, `session` เป็นชื่อสมมติ ใน build ถูกย่อเป็น `cs`, `a`, `s` — ให้ใช้ชื่อจริงใน source
+
+### ตัวอย่างทั่วไป
+
 ในโค้ด POS ให้ปุ่ม Mohya TelePharmacy เรียกฟังก์ชันนี้ โดยใช้รหัสและชื่อสาขาที่ล็อกอินอยู่
 (ปรับชื่อตัวแปร `currentBranch` ให้ตรงกับที่ POS ใช้เก็บสาขาปัจจุบัน เช่น `DKT001`)
 
