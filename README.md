@@ -22,6 +22,8 @@
 
 ## เชื่อมกับ MOHYA POS
 
+- **ปุ่ม Mohya TelePharmacy ใน POS:** เปิดลิงก์ `?branch=<รหัสสาขา>&branch_name=<ชื่อ>&source=pos` ได้ทุกสาขา — ดู [docs/POS-INTEGRATION.md](docs/POS-INTEGRATION.md)
+
 - **สแกนบาร์โค้ด:** ใช้หน้าสแกนตัวเดียวกับ POS ([mohyagroup2017-wq/mohya-pos-scanner](https://github.com/mohyagroup2017-wq/mohya-pos-scanner))
   เปิดเป็น popup พร้อม `?nonce=&origin=` และรับผลผ่าน `postMessage({ type: 'MOHYA_BARCODE_SCAN', value, format, nonce })`
   ตรวจทั้ง origin และ nonce ก่อนรับค่า ใช้ในหน้าร้านยา (สแกนหาสินค้า) และหน้าเช็กยาตีกัน (สแกนกล่องยาที่ใช้อยู่)

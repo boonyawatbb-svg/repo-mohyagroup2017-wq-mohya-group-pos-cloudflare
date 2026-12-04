@@ -34,6 +34,28 @@
   catch { S = structuredClone(defaults); }
   const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
+  /* ---------------- branch context from MOHYA POS ----------------
+     POS เปิดแอปด้วยลิงก์ ?branch=<รหัสสาขา>&branch_name=<ชื่อสาขา>&source=pos
+     แอปจำสาขาไว้ ใช้เป็นสาขาที่ให้บริการ/รับยา/จ่ายยา แล้วลบพารามิเตอร์ออกจาก URL */
+  (() => {
+    const q = new URLSearchParams(location.search);
+    const code = (q.get('branch') || '').trim().toUpperCase();
+    if (/^[A-Z0-9_-]{2,20}$/.test(code)) {
+      const name = (q.get('branch_name') || '').trim().slice(0, 80);
+      S.branch = { code, name: name || (S.branch?.code === code ? S.branch.name : ''), source: q.get('source') === 'pos' ? 'pos' : 'link', at: Date.now() };
+      save();
+      history.replaceState(null, '', location.pathname + (location.hash || '#/'));
+    }
+    if (S.branch?.code && !D.stores.some((s) => s.id === S.branch.code)) {
+      D.stores.unshift({ id: S.branch.code, license: 'ขย.1 (รอระบุเลขจริง)', pharmacist: 'เภสัชกรผู้มีหน้าที่ปฏิบัติการ', pharmacistLicense: '-', addr: '-',
+        name: `${S.branch.name || 'สาขา'} (${S.branch.code})`, dist: 0, open: 'ตามเวลาทำการสาขา', is24: false, nhso: false, phone: '-' });
+    } else if (S.branch?.name) {
+      const st = D.stores.find((s) => s.id === S.branch.code);
+      if (st && !st.name.includes(S.branch.name)) st.name = `${S.branch.name} (${S.branch.code})`;
+    }
+  })();
+  const myBranch = () => (S.branch?.code ? D.stores.find((s) => s.id === S.branch.code) : null);
+
   const cartCount = () => Object.values(S.cart).reduce((a, b) => a + b, 0);
   const cartItems = () => Object.entries(S.cart).map(([id, q]) => ({ p: prod(id), q })).filter((x) => x.p);
   const cartTotal = () => cartItems().reduce((a, x) => a + x.p.price * x.q, 0);
@@ -140,6 +162,7 @@
     const pending = S.reminders.filter((r) => !r.taken[today()]).length;
     const active = S.orders.find((o) => orderStep(o) < 4);
     return `
+      ${myBranch() ? `<a class="notice ok row" href="#/stores" style="margin-bottom:12px"><span>🏪</span><span class="grow small"><b>สาขาที่ให้บริการ: ${esc(myBranch().name)}</b>${S.branch.source === 'pos' ? '<br><span class="xs">เปิดจาก MOHYA POS</span>' : ''}</span><span class="chev">›</span></a>` : ''}
       <p class="muted small">สวัสดี, ${esc(S.user.name)} 👋</p>
       <h2 style="font-size:21px;margin:2px 0 14px">วันนี้รู้สึกอย่างไรบ้าง?</h2>
       <div class="hero">
@@ -243,7 +266,8 @@
   function startConsult(phId) {
     if (!S.user.verified) return verifySheet(() => startConsult(phId));
     if (!S.pdpa) return pdpaSheet(() => startConsult(phId));
-    const p = phId === 'auto' ? D.pharmacists.filter((x) => x.online).sort((a, b) => b.rating - a.rating)[0] : pharm(phId);
+    const online = D.pharmacists.filter((x) => x.online);
+    const p = phId === 'auto' ? (online.find((x) => x.store === S.branch?.code) || online.sort((a, b) => b.rating - a.rating)[0]) : pharm(phId);
     if (consultMode === 'chat') go(`#/chat/${p.id}`);
     else go(`#/call/${p.id}?mode=${consultMode}`);
   }
@@ -588,7 +612,7 @@
       <div class="sticky-bottom"><button class="btn block" data-go="#/checkout" ${needConsult.length || needRx ? 'disabled' : ''}>ดำเนินการสั่งซื้อ</button></div>`;
   };
 
-  let co = { ship: 'express', pay: 'promptpay', store: 's1', usePts: false, addr: '' };
+  let co = { ship: myBranch() ? 'pickup' : 'express', pay: 'promptpay', store: myBranch()?.id || D.stores[0].id, usePts: false, addr: '' };
   V.checkout = () => {
     topbar({ title: 'ชำระเงิน' });
     if (!cartCount()) { setTimeout(() => go('#/cart')); return ''; }
@@ -627,7 +651,8 @@
     const o = {
       id: String(Date.now()).slice(-6), at: Date.now(), items: cartItems().map(({ p, q }) => ({ id: p.id, q, price: p.price })),
       ship: co.ship, pay: co.pay, store: dispStore(), addr: co.addr, total, earned: earnPts(),
-      ph: cartHasDrug() && S.approvedBy ? S.approvedBy.ph : null, consult: S.approvedBy?.consult || null
+      ph: cartHasDrug() && S.approvedBy ? S.approvedBy.ph : null, consult: S.approvedBy?.consult || null,
+      branch: S.branch?.code || null, channel: S.branch?.source === 'pos' ? 'pos-telepharmacy' : 'telepharmacy'
     };
     S.points = S.points - disc * 10 + o.earned;
     S.orders.unshift(o); S.cart = {}; save();
@@ -724,10 +749,10 @@
   V.stores = () => {
     topbar({ title: 'ร้านยาใกล้ฉัน' });
     const list = D.stores.filter((s) => !only24 || s.is24);
-    return `<div class="map">${D.stores.map((s, i) => `<span class="pin" style="left:${[38, 62, 25, 78][i]}%;top:${[42, 30, 70, 75][i]}%">📍</span>`).join('')}<span class="me"></span></div>
+    return `<div class="map">${D.stores.map((s, i) => `<span class="pin" style="left:${[38, 62, 25, 78, 52][i % 5]}%;top:${[42, 30, 70, 75, 60][i % 5]}%">📍</span>`).join('')}<span class="me"></span></div>
       <div class="chips section" style="margin-top:12px"><button class="chip ${only24 ? '' : 'on'}" data-24="0">ทั้งหมด</button><button class="chip ${only24 ? 'on' : ''}" data-24="1">🌙 เปิด 24 ชม.</button></div>
       <div class="stack section" style="margin-top:12px">${list.map((s) => `<div class="card">
-        <div class="row between"><b>${esc(s.name)}</b><span class="small muted">${s.dist} กม.</span></div>
+        <div class="row between"><b>${esc(s.name)}</b>${S.branch?.code === s.id ? '<span class="tag green">สาขาของฉัน</span>' : `<button class="btn sm ghost" data-setbranch="${esc(s.id)}">เลือกสาขานี้</button>`}</div>
         <p class="small muted" style="margin:4px 0 8px">🕘 ${esc(s.open)} · มีเภสัชกรประจำตลอดเวลาทำการ</p>
         <div class="row" style="flex-wrap:wrap;gap:6px">${s.is24 ? '<span class="tag green">24 ชม.</span>' : ''}${s.nhso ? '<span class="tag blue">ร่วมโครงการบัตรทอง</span>' : ''}<span class="tag">Click & Collect</span></div>
         <div class="row" style="margin-top:10px"><a class="btn sm outline grow" href="tel:${s.phone}">📞 โทร</a><a class="btn sm ghost grow" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('ร้านขายยา ' + s.name.replace('MOHYA สาขา', ''))}">🧭 นำทาง</a></div></div>`).join('')}</div>`;
@@ -957,6 +982,7 @@
     else if (d.icdel) { icList.splice(+d.icdel, 1); render(); }
     else if (d.hdel) { const [k, i] = d.hdel.split(':'); S.health[k].splice(+i, 1); save(); render(); }
     else if (d.hsug) { const [k, v] = d.hsug.split(/:(.*)/s); S.health[k].push(v); save(); render(); }
+    else if (d.setbranch) { const st = D.stores.find((x) => x.id === d.setbranch); S.branch = { code: st.id, name: st.name.replace(/\s*\(.*\)$/, ''), source: 'app', at: Date.now() }; co.store = st.id; save(); render(); toast(`เลือก ${st.name} แล้ว`); }
     else if (d['24'] !== undefined) { only24 = d['24'] === '1'; render(); }
     else if (d.redeem) { S.points -= +d.redeem; save(); render(); toast(`แลก "${d.rname}" สำเร็จ`); }
     else if (d.tri) {

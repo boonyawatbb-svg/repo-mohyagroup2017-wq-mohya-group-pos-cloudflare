@@ -53,6 +53,8 @@ window.DATA = {
   ],
 
   stores: [
+    // สาขาจริงจาก MOHYA POS (รหัสสาขาตรงกับ POS) — สาขาอื่นที่ส่งมาจาก POS ทาง ?branch= จะถูกเพิ่มอัตโนมัติ
+    { id: 'DKT001', license: 'ขย.1 (รอระบุเลขจริง)', pharmacist: 'เภสัชกรผู้มีหน้าที่ปฏิบัติการ', pharmacistLicense: '-', addr: 'ด่านขุนทด นครราชสีมา', name: 'หมอยาด่านขุนทด (DKT001)', dist: 0, open: 'ตามเวลาทำการสาขา', is24: false, nhso: true, phone: '-' },
     { id: 's1', license: 'ขย.1 10/2569 (ตัวอย่าง)', pharmacist: 'ภญ. กมลชนก วงศ์ใหญ่', pharmacistLicense: 'ภ.34567', addr: '24 ซ.สุขุมวิท 24 คลองเตย กรุงเทพฯ', name: 'MOHYA สาขาสุขุมวิท 24', dist: 0.8, open: '24 ชั่วโมง', is24: true, nhso: true, phone: '02-000-0001' },
     { id: 's2', license: 'ขย.1 11/2569 (ตัวอย่าง)', pharmacist: 'ภญ. ศิริพร แสงทอง', pharmacistLicense: 'ภ.23456', addr: '99 ถ.พหลโยธิน สามเสนใน พญาไท กรุงเทพฯ', name: 'MOHYA สาขาอารีย์', dist: 2.3, open: '08:00 - 22:00', is24: false, nhso: true, phone: '02-000-0002' },
     { id: 's3', license: 'ขย.1 12/2569 (ตัวอย่าง)', pharmacist: 'ภก. ณัฐวุฒิ พรมมา', pharmacistLicense: 'ภ.45678', addr: '5 ถ.บางนา-ตราด บางนา กรุงเทพฯ', name: 'MOHYA สาขาบางนา', dist: 5.1, open: '09:00 - 21:00', is24: false, nhso: false, phone: '02-000-0003' },
