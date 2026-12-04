@@ -1,0 +1,11 @@
+{
+  "name": "MOHYA Telepharmacy",
+  "short_name": "MOHYA",
+  "description": "ปรึกษาเภสัชกรออนไลน์ 24 ชม. สั่งยา ส่งด่วน",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f7f8",
+  "theme_color": "#0f9d8a",
+  "lang": "th",
+  "icons": [{ "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

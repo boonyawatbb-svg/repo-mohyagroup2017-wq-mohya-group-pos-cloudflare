@@ -1,0 +1,11 @@
+{
+  "name": "mohya-telepharmacy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Telepharmacy web app (PWA) on Cloudflare Pages",
+  "scripts": {
+    "dev": "wrangler pages dev public",
+    "deploy": "wrangler pages deploy public --project-name mohya-telepharmacy"
+  },
+  "devDependencies": { "wrangler": "^4" }
+}
