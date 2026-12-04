@@ -78,6 +78,33 @@
   }
   const go = (h) => { location.hash = h; };
 
+  /* ---------------- MOHYA POS barcode scanner bridge ----------------
+     เปิดหน้า mohya-pos-scanner เป็น popup แล้วรอผลผ่าน postMessage
+     { type: 'MOHYA_BARCODE_SCAN', value, format, nonce } — โปรโตคอลเดียวกับ POS */
+  function scanBarcode() {
+    return new Promise((resolve, reject) => {
+      const url = new URL(D.pos.scannerUrl);
+      const nonce = (crypto.randomUUID?.() || String(Math.random()).slice(2));
+      url.searchParams.set('nonce', nonce);
+      url.searchParams.set('origin', location.origin);
+      const w = window.open(url.toString(), 'mohya-scanner', 'width=480,height=800');
+      if (!w) return reject(new Error('popup'));
+      const onMsg = (e) => {
+        const m = e.data;
+        if (e.origin !== url.origin || !m || m.type !== 'MOHYA_BARCODE_SCAN' || m.nonce !== nonce) return;
+        cleanup(); resolve({ value: String(m.value || '').trim(), format: m.format || '' });
+      };
+      const timer = setInterval(() => { if (w.closed) { cleanup(); reject(new Error('closed')); } }, 600);
+      const cleanup = () => { window.removeEventListener('message', onMsg); clearInterval(timer); };
+      window.addEventListener('message', onMsg);
+    });
+  }
+  const byBarcode = (code) => D.products.find((p) => p.barcode === code);
+  async function scanTo(handler) {
+    try { const r = await scanBarcode(); if (r.value) handler(r.value); }
+    catch (e) { if (e.message === 'popup') toast('เบราว์เซอร์บล็อกหน้าต่างสแกน — กรุณาอนุญาต pop-up'); }
+  }
+
   /* ---------------- allergy & interaction checks ---------------- */
   const ALLERGY_MAP = { nsaids: ['ibuprofen', 'aspirin'], 'เพนิซิลลิน': ['amoxicillin'], penicillin: ['amoxicillin'] };
   function allergyHit(p) {
@@ -491,7 +518,8 @@
   V.shop = (q) => {
     topbar({ title: 'ร้านยาออนไลน์', back: false });
     if (q.cat) shopCat = q.cat;
-    return `<div class="search"><input class="input" id="shopQ" type="search" placeholder="ค้นหายา อาการ หรือสินค้าสุขภาพ" value="${esc(shopQ)}"></div>
+    return `<div class="row"><div class="search grow"><input class="input" id="shopQ" type="search" placeholder="ค้นหายา อาการ หรือบาร์โค้ด" value="${esc(shopQ)}"></div>
+        <button class="icon-btn" id="shopScan" aria-label="สแกนบาร์โค้ด" title="สแกนบาร์โค้ด (MOHYA POS Scanner)">▥</button></div>
       <div class="row section" style="margin-top:12px;gap:8px">
         <a class="card grow row" href="#/rx" style="padding:12px"><span style="font-size:22px">📄</span><span class="small"><b>มีใบสั่งยา?</b><br><span class="muted xs">ถ่ายรูปส่งให้เภสัชกร</span></span></a>
         <a class="card grow row" href="#/stores" style="padding:12px"><span style="font-size:22px">🏪</span><span class="small"><b>รับที่สาขา</b><br><span class="muted xs">พร้อมรับใน 30 นาที</span></span></a>
@@ -502,7 +530,7 @@
   };
   function shopList() {
     const q = shopQ.toLowerCase();
-    const list = D.products.filter((p) => (p.type === 'household' || p.type === 'product' || S.approved.includes(p.id)) && (shopCat === 'all' || p.cat === shopCat) && (!q || (p.name + p.desc + p.generic).toLowerCase().includes(q)));
+    const list = D.products.filter((p) => (p.type === 'household' || p.type === 'product' || S.approved.includes(p.id)) && (shopCat === 'all' || p.cat === shopCat) && (!q || (p.name + p.desc + p.generic + p.barcode).toLowerCase().includes(q)));
     return list.length ? list.map(prodCard).join('') : `<div class="empty" style="grid-column:1/-1"><div class="ei">🔎</div>ไม่พบสินค้า<br><button class="btn ghost sm" style="margin-top:10px" data-go="#/consult">ให้เภสัชกรช่วยหา</button></div>`;
   }
 
@@ -515,7 +543,8 @@
       <div class="price" style="font-size:24px;font-family:Prompt;font-weight:700;color:var(--brand-d)">${baht(p.price)}</div></div>
       ${a ? `<div class="notice danger section">⚠️ คุณมีประวัติแพ้ <b>${esc(a)}</b> — ไม่แนะนำให้ใช้สินค้านี้ กรุณาปรึกษาเภสัชกร</div>` : ''}
       <div class="card section"><h4>ข้อบ่งใช้</h4><p class="small" style="margin-top:6px;line-height:1.6">${esc(p.desc)}</p>
-      ${p.generic ? `<p class="xs muted" style="margin-top:8px">ตัวยาสำคัญ: ${esc(p.generic)}</p>` : ''}</div>
+      ${p.generic ? `<p class="xs muted" style="margin-top:8px">ตัวยาสำคัญ: ${esc(p.generic)}</p>` : ''}
+      <p class="xs muted">บาร์โค้ด (รหัสเดียวกับ POS): ${esc(p.barcode)}</p></div>
       ${p.type === 'dangerous' ? `<div class="notice warn section">💊 ยาอันตรายตามกฎหมาย ต้องได้รับการซักประวัติจากเภสัชกรก่อนจัดส่ง ${S.approved.includes(p.id) ? '<b>— เภสัชกรอนุมัติแล้ว ✅</b>' : ''}</div>` : ''}
       ${p.type === 'rx' ? `<div class="notice danger section">📄 ต้องแนบใบสั่งยาจากแพทย์ หรือได้รับการประเมินจากเภสัชกร</div>` : ''}
       <div class="sticky-bottom row"><button class="btn outline" data-go="#/chat/p1">💬 ถามเภสัชกร</button>${p.type === 'household' || p.type === 'product' || S.approved.includes(p.id) ? `<button class="btn grow" data-add="${p.id}">เพิ่มลงตะกร้า</button>` : `<button class="btn grow" data-consult="auto">ปรึกษาเภสัชกรก่อนรับยา</button>`}</div>`;
@@ -748,7 +777,7 @@
     topbar({ title: 'ตรวจสอบยาตีกัน' });
     const res = findInteractions(icList);
     return `<p class="small muted" style="margin-bottom:12px">ใส่ชื่อยาที่ใช้อยู่ (ไทยหรืออังกฤษ) ระบบจะตรวจหาคู่ยาที่อาจเกิดอันตรกิริยา</p>
-      <form class="row" id="icForm"><input class="input grow" id="icIn" list="drugList" placeholder="เช่น warfarin, ไอบูโพรเฟน"><button class="btn">เพิ่ม</button></form>
+      <form class="row" id="icForm"><input class="input grow" id="icIn" list="drugList" placeholder="เช่น warfarin, ไอบูโพรเฟน"><button class="btn">เพิ่ม</button><button type="button" class="icon-btn" id="icScan" aria-label="สแกนกล่องยา" title="สแกนบาร์โค้ดกล่องยา">▥</button></form>
       <datalist id="drugList">${Object.entries(D.drugNames).map(([e, t]) => `<option value="${e}">${t}</option>`).join('')}</datalist>
       ${S.health.meds.length ? `<button class="btn sm ghost section" id="icMine" style="margin-top:10px">+ เพิ่มยาประจำตัวจากโปรไฟล์ (${S.health.meds.length})</button>` : ''}
       <div class="chips wrap section" style="margin-top:12px">${icList.map((d, i) => `<span class="chip">${esc(dn(normalizeDrug(d)))} <button data-icdel="${i}" aria-label="ลบ">✕</button></span>`).join('') || '<span class="muted small">ยังไม่มีรายการยา</span>'}</div>
@@ -841,6 +870,11 @@
     if (name === 'shop') {
       const inp = $('#shopQ');
       inp.oninput = () => { shopQ = inp.value; $('#plist').innerHTML = shopList(); };
+      $('#shopScan').onclick = () => scanTo((code) => {
+        const p = byBarcode(code);
+        if (p) go(`#/product/${p.id}`);
+        else { shopQ = code; render(); toast(`ไม่พบสินค้าบาร์โค้ด ${code}`); }
+      });
     }
     if (name === 'checkout') {
       $('#coAddr') && ($('#coAddr').oninput = (e) => (co.addr = e.target.value));
@@ -876,6 +910,11 @@
     }
     if (name === 'interactions') {
       $('#icForm').onsubmit = (e) => { e.preventDefault(); const v = $('#icIn').value.trim(); if (v) { icList.push(v); render(); } };
+      $('#icScan').onclick = () => scanTo((code) => {
+        const p = byBarcode(code);
+        if (p?.generic) { icList.push(p.generic); render(); toast(`เพิ่ม ${p.name}`); }
+        else toast(`ไม่พบยาบาร์โค้ด ${code} — พิมพ์ชื่อยาแทนได้`);
+      });
       $('#icMine') && ($('#icMine').onclick = () => { icList = [...new Set(icList.concat(S.health.meds))]; render(); });
     }
     if (name === 'health') {

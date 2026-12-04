@@ -20,6 +20,16 @@
 | ร้านยาใกล้ฉัน | กรองสาขา 24 ชม. / ร่วมโครงการบัตรทอง · โทร/นำทาง |
 | PDPA | ขอความยินยอมก่อนปรึกษา และถอนความยินยอมได้ |
 
+## เชื่อมกับ MOHYA POS
+
+- **สแกนบาร์โค้ด:** ใช้หน้าสแกนตัวเดียวกับ POS ([mohyagroup2017-wq/mohya-pos-scanner](https://github.com/mohyagroup2017-wq/mohya-pos-scanner))
+  เปิดเป็น popup พร้อม `?nonce=&origin=` และรับผลผ่าน `postMessage({ type: 'MOHYA_BARCODE_SCAN', value, format, nonce })`
+  ตรวจทั้ง origin และ nonce ก่อนรับค่า ใช้ในหน้าร้านยา (สแกนหาสินค้า) และหน้าเช็กยาตีกัน (สแกนกล่องยาที่ใช้อยู่)
+- ตั้ง URL ของ scanner ได้ที่ `DATA.pos.scannerUrl` ใน `public/js/data.js` หรือ `localStorage['mohya-scanner-url']`
+  ค่าเริ่มต้นคือ `https://mohyagroup2017-wq.github.io/mohya-pos-scanner/` (ยังไม่ได้ยืนยันว่า deploy ที่นี่)
+- สินค้าทุกตัวมีฟิลด์ `barcode` (ตอนนี้เป็น EAN-13 ตัวอย่าง) ไว้จับคู่กับรหัสสินค้าใน POS
+- **ยังไม่ได้เชื่อม:** สินค้า/ราคา/สต็อก/การขาย/สมาชิก จาก POS ตัวหลัก เพราะยังไม่พบโค้ดหรือ API ของ POS
+
 ## โครงสร้าง
 
 ```

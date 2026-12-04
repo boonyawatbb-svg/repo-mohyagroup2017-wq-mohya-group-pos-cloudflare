@@ -1,5 +1,10 @@
 // ข้อมูลตัวอย่าง (mock data) สำหรับเดโม — ในระบบจริงให้ดึงจาก API / D1
 window.DATA = {
+  // เชื่อมกับระบบ MOHYA POS — หน้าสแกนบาร์โค้ดตัวเดียวกับที่ POS ใช้ (repo: mohyagroup2017-wq/mohya-pos-scanner)
+  // เปลี่ยน URL ให้ตรงกับที่ deploy จริง หรือกำหนดผ่าน localStorage key 'mohya-scanner-url'
+  pos: {
+    scannerUrl: localStorage.getItem('mohya-scanner-url') || 'https://mohyagroup2017-wq.github.io/mohya-pos-scanner/'
+  },
   pharmacists: [
     { id: 'p1', store: 's1', teleReg: 'TP-0001', name: 'ภก. ธนพล ใจดี', license: 'ภ.12345', exp: 9, rating: 4.9, reviews: 1284, langs: ['ไทย', 'English'], tags: ['โรคเรื้อรัง', 'ยาเด็ก'], online: true, avatar: '👨‍⚕️' },
     { id: 'p2', store: 's2', teleReg: 'TP-0002', name: 'ภญ. ศิริพร แสงทอง', license: 'ภ.23456', exp: 6, rating: 4.8, reviews: 932, langs: ['ไทย', 'English', '中文'], tags: ['ผิวหนัง', 'เวชสำอาง'], online: true, avatar: '👩‍⚕️' },
@@ -27,24 +32,24 @@ window.DATA = {
   // type: household = ยาสามัญประจำบ้าน, dangerous = ยาอันตราย (ต้องปรึกษาเภสัชกรก่อนซื้อ),
   //       rx = ยาควบคุมพิเศษ (ต้องมีใบสั่งยา), product = สินค้าทั่วไป
   products: [
-    { id: 'm1', name: 'พาราเซตามอล 500 มก. (10 เม็ด)', cat: 'pain', price: 25, type: 'household', icon: '💊', generic: 'paracetamol', desc: 'บรรเทาปวด ลดไข้ ไม่ควรเกิน 8 เม็ด/วัน' },
-    { id: 'm2', name: 'ไอบูโพรเฟน 400 มก. (10 เม็ด)', cat: 'pain', price: 45, type: 'dangerous', icon: '💊', generic: 'ibuprofen', desc: 'ยาต้านการอักเสบ (NSAIDs) ทานหลังอาหารทันที' },
-    { id: 'm3', name: 'ยาแก้ไอน้ำดำ 60 มล.', cat: 'cold', price: 35, type: 'household', icon: '🧪', generic: 'brown mixture', desc: 'บรรเทาอาการไอ ขับเสมหะ' },
-    { id: 'm4', name: 'คลอร์เฟนิรามีน 4 มก. (10 เม็ด)', cat: 'cold', price: 15, type: 'dangerous', icon: '💊', generic: 'chlorpheniramine', desc: 'ยาแก้แพ้ ลดน้ำมูก อาจทำให้ง่วง' },
-    { id: 'm5', name: 'ลอราทาดีน 10 มก. (10 เม็ด)', cat: 'cold', price: 60, type: 'dangerous', icon: '💊', generic: 'loratadine', desc: 'ยาแก้แพ้ ชนิดไม่ง่วง' },
-    { id: 'm6', name: 'ผงเกลือแร่ ORS (5 ซอง)', cat: 'stomach', price: 30, type: 'household', icon: '🥤', generic: 'ors', desc: 'ทดแทนน้ำและเกลือแร่ เมื่อท้องเสีย' },
-    { id: 'm7', name: 'ยาลดกรด (อะลูมินา-แมกนีเซีย) 240 มล.', cat: 'stomach', price: 75, type: 'household', icon: '🧪', generic: 'antacid', desc: 'บรรเทาอาการแสบร้อนกลางอก ท้องอืด' },
-    { id: 'm8', name: 'โอเมพราโซล 20 มก. (14 แคปซูล)', cat: 'stomach', price: 120, type: 'dangerous', icon: '💊', generic: 'omeprazole', desc: 'ลดการหลั่งกรด ทานก่อนอาหารเช้า' },
-    { id: 'm9', name: 'ครีมไฮโดรคอร์ติโซน 1% 5 กรัม', cat: 'skin', price: 55, type: 'dangerous', icon: '🧴', generic: 'hydrocortisone', desc: 'ลดผื่นคัน อักเสบ ไม่ควรใช้ต่อเนื่องนาน' },
-    { id: 'm10', name: 'คาลาไมน์โลชั่น 120 มล.', cat: 'skin', price: 59, type: 'household', icon: '🧴', generic: 'calamine', desc: 'บรรเทาอาการคันจากผื่น ยุงกัด' },
-    { id: 'm11', name: 'วิตามินซี 1000 มก. (30 เม็ด)', cat: 'vitamin', price: 290, type: 'product', icon: '🍊', generic: 'vitamin c', desc: 'เสริมภูมิคุ้มกัน' },
-    { id: 'm12', name: 'วิตามินบีรวม (30 เม็ด)', cat: 'vitamin', price: 185, type: 'product', icon: '🟡', generic: 'vitamin b', desc: 'บำรุงระบบประสาท' },
-    { id: 'm13', name: 'ปรอทวัดไข้ดิจิทัล', cat: 'device', price: 149, type: 'product', icon: '🌡️', generic: '', desc: 'วัดผลไว 10 วินาที' },
-    { id: 'm14', name: 'เครื่องวัดความดันดิจิทัล', cat: 'device', price: 1290, type: 'product', icon: '🩺', generic: '', desc: 'วัดที่ต้นแขน จำค่าได้ 60 ครั้ง' },
-    { id: 'm15', name: 'หน้ากากอนามัย (50 ชิ้น)', cat: 'device', price: 99, type: 'product', icon: '😷', generic: '', desc: 'กรอง 3 ชั้น' },
-    { id: 'm16', name: 'พาราเซตามอลน้ำเชื่อมเด็ก 60 มล.', cat: 'mom', price: 40, type: 'household', icon: '🍼', generic: 'paracetamol', desc: 'ลดไข้สำหรับเด็ก ขนาดยาตามน้ำหนักตัว' },
-    { id: 'm17', name: 'แอสไพริน 81 มก. (30 เม็ด)', cat: 'pain', price: 50, type: 'dangerous', icon: '💊', generic: 'aspirin', desc: 'ใช้ตามคำแนะนำแพทย์/เภสัชกรเท่านั้น' },
-    { id: 'm18', name: 'อะม็อกซีซิลลิน 500 มก.', cat: 'cold', price: 80, type: 'dangerous', icon: '💊', generic: 'amoxicillin', desc: 'ยาปฏิชีวนะ จ่ายเมื่อเภสัชกรประเมินว่าจำเป็นเท่านั้น' }
+    { id: 'm1', barcode: '8850000000010', name: 'พาราเซตามอล 500 มก. (10 เม็ด)', cat: 'pain', price: 25, type: 'household', icon: '💊', generic: 'paracetamol', desc: 'บรรเทาปวด ลดไข้ ไม่ควรเกิน 8 เม็ด/วัน' },
+    { id: 'm2', barcode: '8850000000027', name: 'ไอบูโพรเฟน 400 มก. (10 เม็ด)', cat: 'pain', price: 45, type: 'dangerous', icon: '💊', generic: 'ibuprofen', desc: 'ยาต้านการอักเสบ (NSAIDs) ทานหลังอาหารทันที' },
+    { id: 'm3', barcode: '8850000000034', name: 'ยาแก้ไอน้ำดำ 60 มล.', cat: 'cold', price: 35, type: 'household', icon: '🧪', generic: 'brown mixture', desc: 'บรรเทาอาการไอ ขับเสมหะ' },
+    { id: 'm4', barcode: '8850000000041', name: 'คลอร์เฟนิรามีน 4 มก. (10 เม็ด)', cat: 'cold', price: 15, type: 'dangerous', icon: '💊', generic: 'chlorpheniramine', desc: 'ยาแก้แพ้ ลดน้ำมูก อาจทำให้ง่วง' },
+    { id: 'm5', barcode: '8850000000058', name: 'ลอราทาดีน 10 มก. (10 เม็ด)', cat: 'cold', price: 60, type: 'dangerous', icon: '💊', generic: 'loratadine', desc: 'ยาแก้แพ้ ชนิดไม่ง่วง' },
+    { id: 'm6', barcode: '8850000000065', name: 'ผงเกลือแร่ ORS (5 ซอง)', cat: 'stomach', price: 30, type: 'household', icon: '🥤', generic: 'ors', desc: 'ทดแทนน้ำและเกลือแร่ เมื่อท้องเสีย' },
+    { id: 'm7', barcode: '8850000000072', name: 'ยาลดกรด (อะลูมินา-แมกนีเซีย) 240 มล.', cat: 'stomach', price: 75, type: 'household', icon: '🧪', generic: 'antacid', desc: 'บรรเทาอาการแสบร้อนกลางอก ท้องอืด' },
+    { id: 'm8', barcode: '8850000000089', name: 'โอเมพราโซล 20 มก. (14 แคปซูล)', cat: 'stomach', price: 120, type: 'dangerous', icon: '💊', generic: 'omeprazole', desc: 'ลดการหลั่งกรด ทานก่อนอาหารเช้า' },
+    { id: 'm9', barcode: '8850000000096', name: 'ครีมไฮโดรคอร์ติโซน 1% 5 กรัม', cat: 'skin', price: 55, type: 'dangerous', icon: '🧴', generic: 'hydrocortisone', desc: 'ลดผื่นคัน อักเสบ ไม่ควรใช้ต่อเนื่องนาน' },
+    { id: 'm10', barcode: '8850000000102', name: 'คาลาไมน์โลชั่น 120 มล.', cat: 'skin', price: 59, type: 'household', icon: '🧴', generic: 'calamine', desc: 'บรรเทาอาการคันจากผื่น ยุงกัด' },
+    { id: 'm11', barcode: '8850000000119', name: 'วิตามินซี 1000 มก. (30 เม็ด)', cat: 'vitamin', price: 290, type: 'product', icon: '🍊', generic: 'vitamin c', desc: 'เสริมภูมิคุ้มกัน' },
+    { id: 'm12', barcode: '8850000000126', name: 'วิตามินบีรวม (30 เม็ด)', cat: 'vitamin', price: 185, type: 'product', icon: '🟡', generic: 'vitamin b', desc: 'บำรุงระบบประสาท' },
+    { id: 'm13', barcode: '8850000000133', name: 'ปรอทวัดไข้ดิจิทัล', cat: 'device', price: 149, type: 'product', icon: '🌡️', generic: '', desc: 'วัดผลไว 10 วินาที' },
+    { id: 'm14', barcode: '8850000000140', name: 'เครื่องวัดความดันดิจิทัล', cat: 'device', price: 1290, type: 'product', icon: '🩺', generic: '', desc: 'วัดที่ต้นแขน จำค่าได้ 60 ครั้ง' },
+    { id: 'm15', barcode: '8850000000157', name: 'หน้ากากอนามัย (50 ชิ้น)', cat: 'device', price: 99, type: 'product', icon: '😷', generic: '', desc: 'กรอง 3 ชั้น' },
+    { id: 'm16', barcode: '8850000000164', name: 'พาราเซตามอลน้ำเชื่อมเด็ก 60 มล.', cat: 'mom', price: 40, type: 'household', icon: '🍼', generic: 'paracetamol', desc: 'ลดไข้สำหรับเด็ก ขนาดยาตามน้ำหนักตัว' },
+    { id: 'm17', barcode: '8850000000171', name: 'แอสไพริน 81 มก. (30 เม็ด)', cat: 'pain', price: 50, type: 'dangerous', icon: '💊', generic: 'aspirin', desc: 'ใช้ตามคำแนะนำแพทย์/เภสัชกรเท่านั้น' },
+    { id: 'm18', barcode: '8850000000188', name: 'อะม็อกซีซิลลิน 500 มก.', cat: 'cold', price: 80, type: 'dangerous', icon: '💊', generic: 'amoxicillin', desc: 'ยาปฏิชีวนะ จ่ายเมื่อเภสัชกรประเมินว่าจำเป็นเท่านั้น' }
   ],
 
   stores: [
