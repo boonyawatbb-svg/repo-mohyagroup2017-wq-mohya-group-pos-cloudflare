@@ -1,10 +1,10 @@
 // ข้อมูลตัวอย่าง (mock data) สำหรับเดโม — ในระบบจริงให้ดึงจาก API / D1
 window.DATA = {
   pharmacists: [
-    { id: 'p1', name: 'ภก. ธนพล ใจดี', license: 'ภ.12345', exp: 9, rating: 4.9, reviews: 1284, langs: ['ไทย', 'English'], tags: ['โรคเรื้อรัง', 'ยาเด็ก'], online: true, avatar: '👨‍⚕️' },
-    { id: 'p2', name: 'ภญ. ศิริพร แสงทอง', license: 'ภ.23456', exp: 6, rating: 4.8, reviews: 932, langs: ['ไทย', 'English', '中文'], tags: ['ผิวหนัง', 'เวชสำอาง'], online: true, avatar: '👩‍⚕️' },
-    { id: 'p3', name: 'ภญ. กมลชนก วงศ์ใหญ่', license: 'ภ.34567', exp: 12, rating: 4.9, reviews: 2011, langs: ['ไทย'], tags: ['ผู้สูงอายุ', 'เบาหวาน/ความดัน'], online: true, avatar: '👩‍⚕️' },
-    { id: 'p4', name: 'ภก. ณัฐวุฒิ พรมมา', license: 'ภ.45678', exp: 4, rating: 4.7, reviews: 418, langs: ['ไทย', 'English'], tags: ['สมุนไพร', 'วิตามิน'], online: false, avatar: '👨‍⚕️' }
+    { id: 'p1', store: 's1', teleReg: 'TP-0001', name: 'ภก. ธนพล ใจดี', license: 'ภ.12345', exp: 9, rating: 4.9, reviews: 1284, langs: ['ไทย', 'English'], tags: ['โรคเรื้อรัง', 'ยาเด็ก'], online: true, avatar: '👨‍⚕️' },
+    { id: 'p2', store: 's2', teleReg: 'TP-0002', name: 'ภญ. ศิริพร แสงทอง', license: 'ภ.23456', exp: 6, rating: 4.8, reviews: 932, langs: ['ไทย', 'English', '中文'], tags: ['ผิวหนัง', 'เวชสำอาง'], online: true, avatar: '👩‍⚕️' },
+    { id: 'p3', store: 's1', teleReg: 'TP-0003', name: 'ภญ. กมลชนก วงศ์ใหญ่', license: 'ภ.34567', exp: 12, rating: 4.9, reviews: 2011, langs: ['ไทย'], tags: ['ผู้สูงอายุ', 'เบาหวาน/ความดัน'], online: true, avatar: '👩‍⚕️' },
+    { id: 'p4', store: 's3', teleReg: 'TP-0004', name: 'ภก. ณัฐวุฒิ พรมมา', license: 'ภ.45678', exp: 4, rating: 4.7, reviews: 418, langs: ['ไทย', 'English'], tags: ['สมุนไพร', 'วิตามิน'], online: false, avatar: '👨‍⚕️' }
   ],
 
   // 16 กลุ่มอาการที่ใช้สิทธิบัตรทอง (สปสช.) รับยาที่ร้านยาได้ — ตัวอย่างแสดงผล
@@ -44,14 +44,14 @@ window.DATA = {
     { id: 'm15', name: 'หน้ากากอนามัย (50 ชิ้น)', cat: 'device', price: 99, type: 'product', icon: '😷', generic: '', desc: 'กรอง 3 ชั้น' },
     { id: 'm16', name: 'พาราเซตามอลน้ำเชื่อมเด็ก 60 มล.', cat: 'mom', price: 40, type: 'household', icon: '🍼', generic: 'paracetamol', desc: 'ลดไข้สำหรับเด็ก ขนาดยาตามน้ำหนักตัว' },
     { id: 'm17', name: 'แอสไพริน 81 มก. (30 เม็ด)', cat: 'pain', price: 50, type: 'dangerous', icon: '💊', generic: 'aspirin', desc: 'ใช้ตามคำแนะนำแพทย์/เภสัชกรเท่านั้น' },
-    { id: 'm18', name: 'อะม็อกซีซิลลิน 500 มก.', cat: 'cold', price: 80, type: 'rx', icon: '💊', generic: 'amoxicillin', desc: 'ยาปฏิชีวนะ ต้องได้รับการประเมินจากเภสัชกร/ใบสั่งแพทย์' }
+    { id: 'm18', name: 'อะม็อกซีซิลลิน 500 มก.', cat: 'cold', price: 80, type: 'dangerous', icon: '💊', generic: 'amoxicillin', desc: 'ยาปฏิชีวนะ จ่ายเมื่อเภสัชกรประเมินว่าจำเป็นเท่านั้น' }
   ],
 
   stores: [
-    { id: 's1', name: 'MOHYA สาขาสุขุมวิท 24', dist: 0.8, open: '24 ชั่วโมง', is24: true, nhso: true, phone: '02-000-0001' },
-    { id: 's2', name: 'MOHYA สาขาอารีย์', dist: 2.3, open: '08:00 - 22:00', is24: false, nhso: true, phone: '02-000-0002' },
-    { id: 's3', name: 'MOHYA สาขาบางนา', dist: 5.1, open: '09:00 - 21:00', is24: false, nhso: false, phone: '02-000-0003' },
-    { id: 's4', name: 'MOHYA สาขารังสิต', dist: 18.6, open: '24 ชั่วโมง', is24: true, nhso: true, phone: '02-000-0004' }
+    { id: 's1', license: 'ขย.1 10/2569 (ตัวอย่าง)', pharmacist: 'ภญ. กมลชนก วงศ์ใหญ่', pharmacistLicense: 'ภ.34567', addr: '24 ซ.สุขุมวิท 24 คลองเตย กรุงเทพฯ', name: 'MOHYA สาขาสุขุมวิท 24', dist: 0.8, open: '24 ชั่วโมง', is24: true, nhso: true, phone: '02-000-0001' },
+    { id: 's2', license: 'ขย.1 11/2569 (ตัวอย่าง)', pharmacist: 'ภญ. ศิริพร แสงทอง', pharmacistLicense: 'ภ.23456', addr: '99 ถ.พหลโยธิน สามเสนใน พญาไท กรุงเทพฯ', name: 'MOHYA สาขาอารีย์', dist: 2.3, open: '08:00 - 22:00', is24: false, nhso: true, phone: '02-000-0002' },
+    { id: 's3', license: 'ขย.1 12/2569 (ตัวอย่าง)', pharmacist: 'ภก. ณัฐวุฒิ พรมมา', pharmacistLicense: 'ภ.45678', addr: '5 ถ.บางนา-ตราด บางนา กรุงเทพฯ', name: 'MOHYA สาขาบางนา', dist: 5.1, open: '09:00 - 21:00', is24: false, nhso: false, phone: '02-000-0003' },
+    { id: 's4', license: 'ขย.1 13/2569 (ตัวอย่าง)', pharmacist: 'ภก. ธนพล ใจดี', pharmacistLicense: 'ภ.12345', addr: '88 ถ.พหลโยธิน ประชาธิปัตย์ ธัญบุรี ปทุมธานี', name: 'MOHYA สาขารังสิต', dist: 18.6, open: '24 ชั่วโมง', is24: true, nhso: true, phone: '02-000-0004' }
   ],
 
   // ข้อมูลยาตีกันตัวอย่าง (generic, generic, ระดับ, คำอธิบาย) — ไม่ใช่ฐานข้อมูลทางคลินิกฉบับสมบูรณ์
@@ -98,8 +98,8 @@ window.DATA = {
   },
 
   promos: [
-    { title: 'ส่งฟรี! เมื่อสั่งครบ 299.-', sub: 'จัดส่งด่วนภายใน 1 ชม. จากสาขาใกล้คุณ', color: 'linear-gradient(135deg,#0f9d8a,#38c3a8)' },
+    { title: 'ส่งฟรี! เมื่อสั่งครบ 299.-', sub: 'จัดส่งจากร้านยาของเภสัชกรผู้ให้บริการ ติดตามได้ตลอดทาง', color: 'linear-gradient(135deg,#0f9d8a,#38c3a8)' },
     { title: 'บัตรทองรับยาฟรี', sub: 'ปรึกษาเภสัชกร 16 กลุ่มอาการ ไม่มีค่าใช้จ่าย', color: 'linear-gradient(135deg,#2563eb,#60a5fa)' },
-    { title: 'คะแนน x2 ทุกวันพุธ', sub: 'สะสมแต้มแลกส่วนลดและสินค้าสุขภาพ', color: 'linear-gradient(135deg,#f97316,#fb923c)' }
+    { title: 'คะแนน x2 ทุกวันพุธ', sub: 'เฉพาะสินค้าสุขภาพที่ไม่ใช่ยา', color: 'linear-gradient(135deg,#f97316,#fb923c)' }
   ]
 };

@@ -9,14 +9,17 @@
   const now = () => new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
   const prod = (id) => D.products.find((p) => p.id === id);
   const pharm = (id) => D.pharmacists.find((p) => p.id === id);
+  const storeOf = (id) => D.stores.find((s) => s.id === id) || D.stores[0];
+  const isDrug = (p) => p.type !== 'product';
 
   /* ---------------- state ---------------- */
   const KEY = 'mohya-tele-v1';
   const defaults = {
-    user: { name: 'คุณผู้ใช้', phone: '', nhso: false },
+    user: { name: 'คุณผู้ใช้', phone: '', nhso: false, verified: false, cid: '', birth: '' },
     health: { allergies: [], conditions: [], meds: [], weight: '', birth: '', pregnant: false },
     cart: {},            // id -> qty
     approved: [],        // product ids approved by pharmacist (ยาอันตราย)
+    approvedBy: null,    // { ph, store, consult } เภสัชกร/ร้านที่ประเมินและจะเป็นผู้จ่ายยา
     rxUploaded: false,
     orders: [],
     consults: [],
@@ -34,12 +37,16 @@
   const cartCount = () => Object.values(S.cart).reduce((a, b) => a + b, 0);
   const cartItems = () => Object.entries(S.cart).map(([id, q]) => ({ p: prod(id), q })).filter((x) => x.p);
   const cartTotal = () => cartItems().reduce((a, x) => a + x.p.price * x.q, 0);
+  // แต้มสะสมคิดเฉพาะสินค้าที่ไม่ใช่ยา (หลีกเลี่ยงการส่งเสริมการขายยา)
+  const earnPts = () => Math.floor(cartItems().filter((x) => !isDrug(x.p)).reduce((a, x) => a + x.p.price * x.q, 0) / 25);
+  const cartHasDrug = () => cartItems().some((x) => isDrug(x.p));
+  const dispStore = () => (cartHasDrug() && S.approvedBy ? S.approvedBy.store : co.store);
   const today = () => new Date().toISOString().slice(0, 10);
 
   const TYPE = {
     household: ['ยาสามัญประจำบ้าน', 'green'],
-    dangerous: ['ยาอันตราย · ต้องปรึกษาเภสัชกร', 'amber'],
-    rx: ['ต้องมีใบสั่งยา', 'red'],
+    dangerous: ['ยาอันตราย · จ่ายหลังเภสัชกรประเมิน', 'amber'],
+    rx: ['ยาควบคุมพิเศษ · ต้องมีใบสั่งแพทย์', 'red'],
     product: ['สินค้าสุขภาพ', 'blue']
   };
   const typeTag = (t) => `<span class="tag ${TYPE[t][1]}">${TYPE[t][0]}</span>`;
@@ -146,7 +153,7 @@
 
       <div class="section">
         <div class="section-h"><h3>สินค้าแนะนำ</h3><a href="#/shop">ร้านยาออนไลน์</a></div>
-        <div class="grid2">${['m1', 'm6', 'm11', 'm13'].map((id) => prodCard(prod(id))).join('')}</div>
+        <div class="grid2">${['m11', 'm12', 'm13', 'm15'].map((id) => prodCard(prod(id))).join('')}</div>
       </div>
 
       <a class="card points-card section" href="#/rewards">
@@ -163,7 +170,9 @@
       <div class="avatar">${p.avatar}<i class="dot ${p.online ? '' : 'off'}"></i></div>
       <div class="grow">
         <h4>${esc(p.name)}</h4>
-        <p class="xs muted">ใบอนุญาต ${esc(p.license)} · ประสบการณ์ ${p.exp} ปี</p>
+        <p class="xs muted">ใบอนุญาตฯ ${esc(p.license)} · ประสบการณ์ ${p.exp} ปี</p>
+        <p class="xs muted">🏪 ${esc(storeOf(p.store).name)} (${esc(storeOf(p.store).license)})</p>
+        <p class="xs"><span class="tag green">✓ ขึ้นทะเบียน Telepharmacy ${esc(p.teleReg)}</span></p>
         <p class="small"><span class="stars">★ ${p.rating}</span> <span class="muted xs">(${p.reviews.toLocaleString()} รีวิว)</span> · <span class="xs">${p.langs.join(' / ')}</span></p>
         <div class="chips wrap" style="margin-top:6px">${p.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
       </div>
@@ -205,17 +214,48 @@
   };
 
   function startConsult(phId) {
+    if (!S.user.verified) return verifySheet(() => startConsult(phId));
     if (!S.pdpa) return pdpaSheet(() => startConsult(phId));
     const p = phId === 'auto' ? D.pharmacists.filter((x) => x.online).sort((a, b) => b.rating - a.rating)[0] : pharm(phId);
     if (consultMode === 'chat') go(`#/chat/${p.id}`);
     else go(`#/call/${p.id}?mode=${consultMode}`);
   }
 
+  function thaiIdOk(id) {
+    if (!/^\d{13}$/.test(id)) return false;
+    let s = 0; for (let i = 0; i < 12; i++) s += +id[i] * (13 - i);
+    return (11 - (s % 11)) % 10 === +id[12];
+  }
+  // ยืนยันตัวตนผู้รับบริการก่อนเริ่มปรึกษา (ระบบจริง: เชื่อม e-KYC / ThaID / OTP จริง)
+  function verifySheet(next) {
+    const panel = sheet(`
+      <h3>ยืนยันตัวตนผู้รับบริการ</h3>
+      <p class="small muted" style="margin:6px 0 12px">ตามมาตรฐานการให้บริการเภสัชกรรมทางไกล ต้องยืนยันตัวตนก่อนเริ่มปรึกษา</p>
+      <label class="field"><span>ชื่อ-นามสกุล</span><input class="input" id="vN" value="${esc(S.user.name === 'คุณผู้ใช้' ? '' : S.user.name)}"></label>
+      <label class="field"><span>เลขบัตรประชาชน 13 หลัก</span><input class="input" id="vC" inputmode="numeric" maxlength="13"></label>
+      <label class="field"><span>วันเกิด</span><input class="input" type="date" id="vB" value="${esc(S.user.birth)}"></label>
+      <label class="field"><span>เบอร์โทรศัพท์</span><div class="row"><input class="input grow" id="vP" inputmode="tel" value="${esc(S.user.phone)}"><button class="btn sm ghost" id="vOtp">ขอ OTP</button></div></label>
+      <label class="field"><span>รหัส OTP</span><input class="input" id="vO" inputmode="numeric" maxlength="6" placeholder="เดโม: 123456"></label>
+      <button class="btn block" id="vGo">ยืนยันตัวตน</button>
+      <p class="xs muted center" style="margin-top:8px">ผู้รับบริการอายุต่ำกว่า 18 ปี ต้องมีผู้ปกครองร่วมการปรึกษา</p>`);
+    $('#vOtp', panel).onclick = () => toast('เดโม: ส่ง OTP แล้ว (ใช้ 123456)');
+    $('#vGo', panel).onclick = () => {
+      const name = $('#vN', panel).value.trim(), cid = $('#vC', panel).value.replace(/\D/g, ''), birth = $('#vB', panel).value, phone = $('#vP', panel).value.trim();
+      if (name.split(/\s+/).length < 2) return toast('กรุณากรอกชื่อและนามสกุล');
+      if (!thaiIdOk(cid)) return toast('เลขบัตรประชาชนไม่ถูกต้อง');
+      if (!birth) return toast('กรุณาระบุวันเกิด');
+      if (!/^0\d{8,9}$/.test(phone.replace(/\D/g, ''))) return toast('เบอร์โทรไม่ถูกต้อง');
+      if ($('#vO', panel).value !== '123456') return toast('รหัส OTP ไม่ถูกต้อง');
+      Object.assign(S.user, { name, cid: cid.slice(0, 1) + 'xxxxxxxx' + cid.slice(9), birth, phone, verified: true });
+      if (!S.health.birth) S.health.birth = birth;
+      save(); closeSheet(); toast('ยืนยันตัวตนสำเร็จ'); next();
+    };
+  }
   function pdpaSheet(next) {
     const panel = sheet(`
       <h3>ความยินยอมด้านข้อมูลสุขภาพ (PDPA)</h3>
       <p class="small muted" style="margin:8px 0 12px;line-height:1.6">เพื่อให้เภสัชกรให้คำแนะนำได้อย่างปลอดภัย เราจะใช้ข้อมูลสุขภาพของคุณ (ประวัติแพ้ยา โรคประจำตัว ยาที่ใช้อยู่ และบันทึกการสนทนา)
-      เฉพาะเพื่อการให้บริการเภสัชกรรมทางไกล ข้อมูลถูกเข้ารหัสและเก็บตามมาตรฐานสภาเภสัชกรรม คุณสามารถถอนความยินยอมได้ตลอดเวลาในหน้า "ฉัน"</p>
+      เฉพาะเพื่อการให้บริการเภสัชกรรมทางไกล และเก็บรักษาตามกฎหมายคุ้มครองข้อมูลส่วนบุคคล คุณสามารถถอนความยินยอมได้ตลอดเวลาในหน้า "ฉัน"</p>
       <label class="row small" style="margin-bottom:14px"><input type="checkbox" id="pdpaOk"> ข้าพเจ้ายินยอมให้เก็บและใช้ข้อมูลสุขภาพตามวัตถุประสงค์ข้างต้น</label>
       <button class="btn block" id="pdpaGo" disabled>ยืนยันและเริ่มปรึกษา</button>`);
     $('#pdpaOk', panel).onchange = (e) => { $('#pdpaGo', panel).disabled = !e.target.checked; };
@@ -232,7 +272,7 @@
     else if (!chat || chat.ph !== p.id || chat.closed) {
       chat = { id: 'C' + Date.now().toString(36).toUpperCase(), ph: p.id, mode: 'chat', date: new Date().toLocaleString('th-TH'), msgs: [], stage: 0, symptom: null };
       const h = S.health;
-      chat.msgs.push({ who: 'sys', text: `เชื่อมต่อกับ ${p.name} (ใบอนุญาต ${p.license}) แล้ว\nบทสนทนาถูกเข้ารหัสและบันทึกเป็นเวชระเบียนของคุณ` });
+      chat.msgs.push({ who: 'sys', text: `เชื่อมต่อกับ ${p.name}\nใบอนุญาตประกอบวิชาชีพ ${p.license} · ทะเบียน Telepharmacy ${p.teleReg}\nให้บริการจาก ${storeOf(p.store).name} (${storeOf(p.store).license})\nผู้รับบริการ: ${S.user.name} (ยืนยันตัวตนแล้ว)\nบทสนทนาจะถูกบันทึกเป็นบันทึกการให้บริการเภสัชกรรม` });
       chat.msgs.push({ who: 'them', text: `สวัสดีครับ/ค่ะ ${S.user.name} 😊 ${p.name.split(' ')[0]} ยินดีให้คำปรึกษานะคะ\nวันนี้มีอาการอะไร หรืออยากปรึกษาเรื่องยาตัวไหนคะ?` + (h.allergies.length ? `\n\n(เห็นว่ามีประวัติแพ้: ${h.allergies.join(', ')} จะระวังให้นะคะ)` : '') });
     }
     setTimeout(bindChat, 0);
@@ -253,7 +293,7 @@
         ${m.items.map((id) => { const p = prod(id); const a = allergyHit(p); return `<div class="line" style="padding:8px 0"><div class="thumb" style="width:40px;height:40px;font-size:20px">${p.icon}</div>
           <div class="grow"><b class="small">${esc(p.name)}</b><p class="xs muted">${esc(p.desc)}</p>${a ? `<p class="xs" style="color:var(--red)">⚠ แพ้ ${esc(a)} — เภสัชกรจะเปลี่ยนยาให้</p>` : ''}</div><b class="small">${baht(p.price)}</b></div>`; }).join('')}
         <p class="small" style="margin:8px 0">💡 ${esc(m.tip)}</p>
-        <button class="btn sm block" data-addrec="${m.items.join(',')}">เพิ่มยาทั้งหมดลงตะกร้า · ส่งด่วน 1 ชม.</button></div>`;
+        <button class="btn sm block" data-addrec="${m.items.join(',')}">เพิ่มยาลงตะกร้า · จ่ายและจัดส่งโดยร้านของเภสัชกร</button></div>`;
     }
     if (m.img) return `<div class="msg ${m.who}"><img src="${m.img}" alt="รูปที่แนบ" style="max-width:180px;border-radius:10px;display:block"><span class="time">${m.time || ''}</span></div>`;
     return `<div class="msg ${m.who}">${esc(m.text)}${m.time ? `<span class="time">${m.time}</span>` : ''}</div>`;
@@ -338,9 +378,14 @@
       const adv = D.triage.advice[chat.symptom] || { otc: ['m1'], tip: 'พักผ่อนให้เพียงพอ ดื่มน้ำมาก ๆ หากอาการไม่ดีขึ้นใน 3 วัน ควรพบแพทย์' };
       const items = adv.otc.filter((id) => !allergyHit(prod(id)));
       items.forEach((id) => { if (!S.approved.includes(id)) S.approved.push(id); });
+      S.approvedBy = { ph: chat.ph, store: pharm(chat.ph).store, consult: chat.id };
+      chat.record = { at: new Date().toLocaleString('th-TH'), patient: S.user.name, symptom: chat.symptom || 'ไม่ระบุ', allergies: S.health.allergies.join(', ') || 'ปฏิเสธ',
+        assessment: 'อาการเล็กน้อย ดูแลตนเองได้ ไม่พบสัญญาณอันตราย', plan: items.map((id) => prod(id).name).join(', '), pharmacist: pharm(chat.ph).name, license: pharm(chat.ph).license };
       chat.summary = chat.symptom || 'ปรึกษาทั่วไป'; save();
       return reply('ขอบคุณค่ะ จากอาการที่เล่ามา ประเมินว่าเป็นอาการเล็กน้อย สามารถดูแลตัวเองได้ค่ะ ดิฉันจัดยาให้ตามนี้นะคะ 👇', () => {
         push({ who: 'rec', items: items.length ? items : ['m11'], tip: adv.tip });
+        const r = chat.record;
+        push({ who: 'sys', text: `📝 บันทึกการให้บริการ ${r.at}\nอาการสำคัญ: ${r.symptom} · ประวัติแพ้ยา: ${r.allergies}\nการประเมิน: ${r.assessment}\nแผน: ${r.plan}\nเภสัชกร: ${r.pharmacist} (${r.license}) · ติดตามอาการภายใน 3 วัน` });
         setTimeout(() => reply('หากมีข้อสงสัยเพิ่มเติม ถามได้ตลอดนะคะ ขอให้หายไว ๆ ค่ะ 🙏', () => setQR(['ขอบคุณค่ะ/ครับ', 'ยานี้กินอย่างไร', 'จบการสนทนา'])), 800);
       });
     }
@@ -391,7 +436,7 @@
     let sec = 0;
     setTimeout(() => {
       if (!$('#cstatus')) return;
-      $('#cstatus').textContent = 'เชื่อมต่อแล้ว · การสนทนาถูกเข้ารหัส';
+      $('#cstatus').textContent = 'เชื่อมต่อแล้ว';
       $('#ravatar').classList.remove('pulse');
       callTimer = setInterval(() => { sec++; const t = $('#ctime'); if (t) t.textContent = `🔴 ${String(sec / 60 | 0).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; }, 1000);
     }, 2200);
@@ -435,7 +480,7 @@
         <span class="tag green">ระดับ: ดูแลตนเองได้ / ปรึกษาเภสัชกร</span>
         <p style="margin-top:12px;line-height:1.6">💡 ${esc(adv.tip)}</p></div>
       <div class="section"><div class="section-h"><h3>ยาที่อาจช่วยบรรเทา</h3></div>
-        <div class="grid2">${adv.otc.map((id) => prodCard(prod(id))).join('')}</div></div>
+        <div class="grid2">${adv.otc.filter((id) => prod(id).type === 'household').map((id) => prodCard(prod(id))).join('') || '<p class="small muted">เภสัชกรจะเลือกยาที่เหมาะสมให้หลังซักประวัติ</p>'}</div></div>
       <div class="notice info section">ยาบางรายการเป็น "ยาอันตราย" ต้องผ่านการซักประวัติจากเภสัชกรก่อนจ่าย (ใช้เวลาเพียง 2-3 นาที)</div>
       <button class="btn block section" data-go="#/consult?mode=chat">💬 ปรึกษาเภสัชกรเกี่ยวกับอาการนี้</button>
       <button class="btn ghost block" style="margin-top:8px" data-tri="reset">ประเมินใหม่</button>`;
@@ -452,11 +497,12 @@
         <a class="card grow row" href="#/stores" style="padding:12px"><span style="font-size:22px">🏪</span><span class="small"><b>รับที่สาขา</b><br><span class="muted xs">พร้อมรับใน 30 นาที</span></span></a>
       </div>
       <div class="chips section" style="margin-top:14px">${D.categories.map((c) => `<button class="chip ${shopCat === c.id ? 'on' : ''}" data-cat="${c.id}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>
+      <div class="notice info section" style="margin-top:12px">💊 ยาอันตรายและยาควบคุมพิเศษไม่แสดงขายทั่วไป จะจ่ายได้หลังเภสัชกรซักประวัติ/ตรวจใบสั่งแพทย์ · ไม่ให้บริการยาเสพติดและวัตถุออกฤทธิ์ผ่านระบบทางไกล</div>
       <div class="grid2 section" id="plist" style="margin-top:12px">${shopList()}</div>`;
   };
   function shopList() {
     const q = shopQ.toLowerCase();
-    const list = D.products.filter((p) => (shopCat === 'all' || p.cat === shopCat) && (!q || (p.name + p.desc + p.generic).toLowerCase().includes(q)));
+    const list = D.products.filter((p) => (p.type === 'household' || p.type === 'product' || S.approved.includes(p.id)) && (shopCat === 'all' || p.cat === shopCat) && (!q || (p.name + p.desc + p.generic).toLowerCase().includes(q)));
     return list.length ? list.map(prodCard).join('') : `<div class="empty" style="grid-column:1/-1"><div class="ei">🔎</div>ไม่พบสินค้า<br><button class="btn ghost sm" style="margin-top:10px" data-go="#/consult">ให้เภสัชกรช่วยหา</button></div>`;
   }
 
@@ -472,11 +518,12 @@
       ${p.generic ? `<p class="xs muted" style="margin-top:8px">ตัวยาสำคัญ: ${esc(p.generic)}</p>` : ''}</div>
       ${p.type === 'dangerous' ? `<div class="notice warn section">💊 ยาอันตรายตามกฎหมาย ต้องได้รับการซักประวัติจากเภสัชกรก่อนจัดส่ง ${S.approved.includes(p.id) ? '<b>— เภสัชกรอนุมัติแล้ว ✅</b>' : ''}</div>` : ''}
       ${p.type === 'rx' ? `<div class="notice danger section">📄 ต้องแนบใบสั่งยาจากแพทย์ หรือได้รับการประเมินจากเภสัชกร</div>` : ''}
-      <div class="sticky-bottom row"><button class="btn outline" data-go="#/chat/p1">💬 ถามเภสัชกร</button><button class="btn grow" data-add="${p.id}">เพิ่มลงตะกร้า</button></div>`;
+      <div class="sticky-bottom row"><button class="btn outline" data-go="#/chat/p1">💬 ถามเภสัชกร</button>${p.type === 'household' || p.type === 'product' || S.approved.includes(p.id) ? `<button class="btn grow" data-add="${p.id}">เพิ่มลงตะกร้า</button>` : `<button class="btn grow" data-consult="auto">ปรึกษาเภสัชกรก่อนรับยา</button>`}</div>`;
   };
 
   function addToCart(id, qty = 1) {
     const p = prod(id);
+    if ((p.type === 'dangerous' || p.type === 'rx') && !S.approved.includes(id)) { toast('ยานี้ต้องให้เภสัชกรประเมินก่อน'); return startConsult('auto'); }
     const a = allergyHit(p);
     if (a && !confirm(`คุณมีประวัติแพ้ "${a}" ยืนยันจะเพิ่ม ${p.name} หรือไม่? (แนะนำให้ปรึกษาเภสัชกร)`)) return;
     S.cart[id] = (S.cart[id] || 0) + qty; save();
@@ -520,12 +567,12 @@
     const disc = co.usePts ? Math.min(Math.floor(S.points / 10), Math.floor(cartTotal() * 0.2)) : 0;
     const total = cartTotal() + ship - disc;
     return `<h3>วิธีรับสินค้า</h3><div class="section" style="margin-top:10px">
-      ${[['express', '🛵', 'ส่งด่วนภายใน 1 ชม.', 'จากสาขาใกล้คุณ · ' + (cartTotal() >= 299 ? 'ฟรี' : '฿39')],
+      ${[['express', '🛵', 'ส่งด่วนภายใน 1 ชม.', 'จาก' + storeOf(dispStore()).name + ' · ' + (cartTotal() >= 299 ? 'ฟรี' : '฿39')],
          ['standard', '📦', 'ส่งพัสดุ 1-2 วัน', 'ฟรีค่าจัดส่ง'],
          ['pickup', '🏪', 'รับที่สาขา (Click & Collect)', 'พร้อมรับใน 30 นาที']]
         .map(([k, i, t, s]) => `<button class="opt ${co.ship === k ? 'on' : ''}" data-ship="${k}"><span class="oi">${i}</span><span class="grow"><b>${t}</b><br><span class="xs muted">${s}</span></span></button>`).join('')}</div>
       ${co.ship === 'pickup'
-        ? `<label class="field"><span>เลือกสาขา</span><select class="input" id="coStore">${D.stores.map((s) => `<option value="${s.id}" ${co.store === s.id ? 'selected' : ''}>${esc(s.name)} (${s.dist} กม.)</option>`).join('')}</select></label>`
+        ? `<label class="field"><span>เลือกสาขา</span><select class="input" id="coStore" ${cartHasDrug() && S.approvedBy ? 'disabled' : ''}>${D.stores.map((s) => `<option value="${s.id}" ${dispStore() === s.id ? 'selected' : ''}>${esc(s.name)} (${s.dist} กม.)</option>`).join('')}</select></label>`
         : `<label class="field"><span>ที่อยู่จัดส่ง</span><textarea class="input" id="coAddr" rows="2" placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด">${esc(co.addr)}</textarea></label>`}
       <h3 class="section">ชำระเงิน</h3><div style="margin-top:10px">
       ${[['promptpay', '📱', 'พร้อมเพย์ / QR'], ['card', '💳', 'บัตรเครดิต/เดบิต'], ['cod', '💵', 'เก็บเงินปลายทาง'], ['nhso', '🩺', 'สิทธิบัตรทอง (16 กลุ่มอาการ)']]
@@ -537,7 +584,8 @@
         <div class="sumrow"><span>ค่าจัดส่ง</span><span>${ship ? baht(ship) : 'ฟรี'}</span></div>
         ${disc ? `<div class="sumrow" style="color:var(--brand-d)"><span>ส่วนลดจากแต้ม</span><span>−${baht(disc)}</span></div>` : ''}
         <div class="sumrow total"><span>ยอดชำระ</span><span>${baht(total)}</span></div>
-        <p class="xs muted">จะได้รับ ${Math.floor(total / 25)} แต้ม</p>
+        <p class="xs muted">จะได้รับ ${earnPts()} แต้ม (คิดเฉพาะสินค้าที่ไม่ใช่ยา)</p>
+        ${cartHasDrug() ? `<p class="xs muted" style="margin-top:6px">💊 ยาจ่ายโดย ${esc(storeOf(dispStore()).name)} (${esc(storeOf(dispStore()).license)})</p>` : ''}
       </div>
       <div class="sticky-bottom"><button class="btn block" id="placeOrder">ยืนยันคำสั่งซื้อ ${baht(total)}</button></div>`;
   };
@@ -549,7 +597,8 @@
     const total = cartTotal() + ship - disc;
     const o = {
       id: String(Date.now()).slice(-6), at: Date.now(), items: cartItems().map(({ p, q }) => ({ id: p.id, q, price: p.price })),
-      ship: co.ship, pay: co.pay, store: co.store, addr: co.addr, total, earned: Math.floor(total / 25)
+      ship: co.ship, pay: co.pay, store: dispStore(), addr: co.addr, total, earned: earnPts(),
+      ph: cartHasDrug() && S.approvedBy ? S.approvedBy.ph : null, consult: S.approvedBy?.consult || null
     };
     S.points = S.points - disc * 10 + o.earned;
     S.orders.unshift(o); S.cart = {}; save();
@@ -588,13 +637,29 @@
     return `${o.ship === 'express' && st >= 3 && st < 4 ? `<div class="map"><span class="pin" style="left:30%;top:40%">🏪</span><span class="pin" style="left:44%;top:52%">🛵</span><span class="me"></span></div>
         <div class="card row section" style="margin-top:12px"><div class="avatar">🧑</div><div class="grow"><b>คุณสมชาย (ไรเดอร์)</b><p class="xs muted">ถึงในอีกประมาณ 12 นาที</p></div><button class="btn sm ghost" onclick="alert('เดโม: โทรหาไรเดอร์')">📞</button></div>` : ''}
       <div class="card section"><h4 style="margin-bottom:12px">สถานะ</h4><div class="timeline">
-        ${STEPS(o).map((s, i) => `<div class="st ${i < st ? 'done' : i === st ? 'now' : ''}"><b class="small">${s}</b>${i === 1 && st >= 1 ? '<p class="xs muted">ตรวจสอบโดย ภญ. กมลชนก ว. (ภ.34567)</p>' : ''}</div>`).join('')}
+        ${STEPS(o).map((s, i) => `<div class="st ${i < st ? 'done' : i === st ? 'now' : ''}"><b class="small">${s}</b>${i === 1 && st >= 1 ? `<p class="xs muted">ตรวจสอบโดย ${esc(o.ph ? pharm(o.ph).name + ' (' + pharm(o.ph).license + ')' : storeOf(o.store).pharmacist + ' (' + storeOf(o.store).pharmacistLicense + ')')}</p>` : ''}</div>`).join('')}
       </div></div>
+      ${o.items.some((i) => isDrug(prod(i.id))) ? `<div class="card section"><h4>🏷️ ฉลากยา</h4>${o.items.filter((i) => isDrug(prod(i.id))).map((i) => drugLabel(o, prod(i.id), i.q)).join('')}</div>` : ''}
+      <div class="notice info section">📞 เภสัชกรจะติดตามอาการและผลข้างเคียงจากการใช้ยาภายใน 3 วัน หากอาการแย่ลงให้ติดต่อกลับหรือพบแพทย์</div>
       <div class="card section"><h4>รายการ</h4>${o.items.map((i) => `<div class="line"><div class="thumb">${prod(i.id).icon}</div><div class="grow small">${esc(prod(i.id).name)} × ${i.q}</div><b class="small">${baht(i.price * i.q)}</b></div>`).join('')}
         <div class="hr"></div><div class="sumrow total"><span>ยอดรวม</span><span>${baht(o.total)}</span></div>
         <p class="xs muted">${o.ship === 'pickup' ? 'รับที่ ' + esc(store?.name) : 'จัดส่งไปที่: ' + esc(o.addr)}</p></div>
       <div class="row section"><button class="btn outline grow" data-reorder="${o.id}">🔁 สั่งซ้ำ</button><button class="btn ghost grow" data-remind="${o.id}">⏰ ตั้งเตือนกินยา</button></div>`;
   };
+
+  // ฉลากยา: ชื่อยา ความแรง จำนวน วิธีใช้ คำเตือน วันที่จ่าย ผู้รับ ร้าน/ใบอนุญาต เภสัชกรผู้จ่าย
+  function drugLabel(o, p, q) {
+    const st = storeOf(o.store);
+    const ph = o.ph ? pharm(o.ph) : { name: st.pharmacist, license: st.pharmacistLicense };
+    return `<div style="border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px;line-height:1.6">
+      <b>${esc(st.name)}</b> · ${esc(st.license)}<br><span class="xs muted">${esc(st.addr)} · โทร ${esc(st.phone)}</span>
+      <div class="hr" style="margin:6px 0"></div>
+      ผู้รับยา: ${esc(S.user.name)} · วันที่จ่าย ${new Date(o.at).toLocaleDateString('th-TH')}<br>
+      <b>${esc(p.name)}</b>${p.generic ? ` (${esc(p.generic)})` : ''} · จำนวน ${q}<br>
+      ข้อบ่งใช้/วิธีใช้: ${esc(p.desc)}<br>
+      <span style="color:var(--red)">คำเตือน: อ่านฉลากก่อนใช้ หากมีอาการแพ้ให้หยุดยาและพบแพทย์</span><br>
+      <span class="xs muted">เภสัชกรผู้จ่ายยา: ${esc(ph.name)} (${esc(ph.license)})</span></div>`;
+  }
 
   /* ----- prescription upload ----- */
   V.rx = () => {
@@ -704,7 +769,7 @@
     return `<div class="tier"><p class="small" style="opacity:.8">ระดับสมาชิก</p><div class="lvl" style="font-size:24px">${cur[0]} Member</div>
         <div style="font-size:30px;font-weight:700;font-family:Prompt;margin-top:6px">${S.points.toLocaleString()} <span style="font-size:15px">แต้ม</span></div>
         ${next ? `<div class="progress" style="margin-top:10px;background:rgba(255,255,255,.2)"><i style="width:${(S.points / next[1]) * 100}%;background:#fcd34d"></i></div><p class="xs" style="opacity:.8;margin-top:6px">อีก ${next[1] - S.points} แต้ม เพื่อเป็น ${next[0]}</p>` : ''}</div>
-      <div class="notice info section">ทุก ฿25 = 1 แต้ม · ให้คะแนนเภสัชกร +10 · ทุกวันพุธแต้ม x2</div>
+      <div class="notice info section">ทุก ฿25 = 1 แต้ม (เฉพาะสินค้าสุขภาพที่ไม่ใช่ยา) · ให้คะแนนเภสัชกร +10</div>
       <div class="section-h section"><h3>แลกรางวัล</h3></div>
       <div class="card">${rewards.map(([n, p, i]) => `<div class="list-item"><div class="li">${i}</div><div class="grow"><b class="small">${n}</b><p class="xs muted">${p} แต้ม</p></div>
         <button class="btn sm ${S.points >= p ? '' : 'outline'}" data-redeem="${p}" data-rname="${esc(n)}" ${S.points >= p ? '' : 'disabled'}>แลก</button></div>`).join('')}</div>`;
